@@ -1,3 +1,4 @@
+
 package com.example.lab14
 
 import android.content.pm.PackageManager
@@ -16,25 +17,48 @@ import com.google.android.gms.maps.model.LatLng
 import com.google.android.gms.maps.model.MarkerOptions
 import com.google.android.gms.maps.model.PolylineOptions
 
-// 繼承 OnMapReadyCallback
 class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
+    // 定位權限請求編號
+    private val REQUEST_LOCATION = 0
+
+    // 台北101座標
+    private val taipei101 = LatLng(25.033611, 121.565000)
+
+    // 台北車站座標
+    private val taipeiStation = LatLng(25.047924, 121.517081)
+
+    // 路線中間點
+    private val middlePoint = LatLng(25.032435, 121.534905)
+
+    // 地圖初始中心
+    private val mapCenter = LatLng(25.035, 121.54)
+
+    // 權限要求結果
     override fun onRequestPermissionsResult(
         requestCode: Int,
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (grantResults.isNotEmpty() && requestCode == 0) {
-            // 檢查是否所有權限都已經被允許
-            val allGranted = grantResults.all {
+        super.onRequestPermissionsResult(
+            requestCode,
+            permissions,
+            grantResults
+        )
+
+        // 確認是否為定位權限的請求
+        if (requestCode == REQUEST_LOCATION) {
+
+            // 判斷是否至少取得一種定位權限
+            val hasPermission = grantResults.any {
                 it == PackageManager.PERMISSION_GRANTED
             }
-            if (allGranted) {
-                // 重新讀取地圖
+
+            if (hasPermission) {
+                // 取得權限後重新載入地圖
                 loadMap()
             } else {
-                // 結束應用程式
+                // 拒絕權限則關閉 App
                 finish()
             }
         }
@@ -42,68 +66,113 @@ class MainActivity : AppCompatActivity(), OnMapReadyCallback {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 啟用 Edge-to-Edge
         enableEdgeToEdge()
+
+        // 載入畫面
         setContentView(R.layout.activity_main)
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main)) { v, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom)
+
+        // 處理系統狀態列與導覽列
+        ViewCompat.setOnApplyWindowInsetsListener(
+            findViewById(R.id.main)
+        ) { view, insets ->
+
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars()
+            )
+
+            view.setPadding(
+                systemBars.left,
+                systemBars.top,
+                systemBars.right,
+                systemBars.bottom
+            )
+
             insets
         }
-        // 讀取地圖
+
+        // 載入地圖
         loadMap()
     }
 
-    // 實作 onMapReady，當地圖準備好時會呼叫此方法
+    // 地圖準備完成時執行
     override fun onMapReady(map: GoogleMap) {
-        // 是否允許精確位置權限
-        val isAccessFineLocationGranted =
-            ActivityCompat.checkSelfPermission(
-                this, android.Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        // 是否允許粗略位置權限
-        val isAccessCoarseLocationGranted =
-            ActivityCompat.checkSelfPermission(
-                this, android.Manifest.permission.ACCESS_COARSE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        if (isAccessFineLocationGranted && isAccessCoarseLocationGranted) {
-            // 顯示目前位置與目前位置的按鈕
+
+        // 檢查精確定位權限
+        val hasFineLocation = ActivityCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        // 檢查粗略定位權限
+        val hasCoarseLocation = ActivityCompat.checkSelfPermission(
+            this,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+
+        // 只要取得其中一種定位權限即可
+        if (hasFineLocation || hasCoarseLocation) {
+
+            // 顯示目前位置及定位按鈕
             map.isMyLocationEnabled = true
-            // 加入標記
-            val marker = MarkerOptions()
-            marker.position(LatLng(25.033611, 121.565000))
-            marker.title("台北101")
-            marker.draggable(true)
-            map.addMarker(marker)
-            marker.position(LatLng(25.047924, 121.517081))
-            marker.title("台北車站")
-            marker.draggable(true)
-            map.addMarker(marker)
-            // 繪製線段
-            val polylineOpt = PolylineOptions()
-            polylineOpt.add(LatLng(25.033611, 121.565000))
-            polylineOpt.add(LatLng(25.032435, 121.534905))
-            polylineOpt.add(LatLng(25.047924, 121.517081))
-            polylineOpt.color(Color.BLUE)
-            val polyline = map.addPolyline(polylineOpt)
-            polyline.width = 10f
-            // 移動視角
-            map.moveCamera(CameraUpdateFactory.newLatLngZoom(
-                LatLng(25.035, 121.54), 13f))
+
+            // 加入台北101標記
+            map.addMarker(
+                MarkerOptions()
+                    .position(taipei101)
+                    .title("台北101")
+                    .draggable(true)
+            )
+
+            // 加入台北車站標記
+            map.addMarker(
+                MarkerOptions()
+                    .position(taipeiStation)
+                    .title("台北車站")
+                    .draggable(true)
+            )
+
+            // 繪製路線
+            val polylineOptions = PolylineOptions()
+                .add(taipei101)
+                .add(middlePoint)
+                .add(taipeiStation)
+                .color(Color.BLUE)
+                .width(10f)
+
+            map.addPolyline(polylineOptions)
+
+            // 設定地圖初始中心及縮放倍率
+            map.moveCamera(
+                CameraUpdateFactory.newLatLngZoom(
+                    mapCenter,
+                    13f
+                )
+            )
+
         } else {
-            // 請求權限
-            // 精確定位包含粗略定位，因此只要求精確定位權限就好
+
+            // 尚未取得權限，要求定位權限
             ActivityCompat.requestPermissions(
-                this, arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION), 0
+                this,
+                arrayOf(
+                    android.Manifest.permission.ACCESS_FINE_LOCATION,
+                    android.Manifest.permission.ACCESS_COARSE_LOCATION
+                ),
+                REQUEST_LOCATION
             )
         }
     }
 
-    // 讀取地圖
+    // 載入地圖
     private fun loadMap() {
+
         // 取得 SupportMapFragment
         val mapFragment = supportFragmentManager
             .findFragmentById(R.id.mapFragment) as SupportMapFragment
-        // 使用非同步的方式取得地圖
+
+        // 非同步取得 GoogleMap
         mapFragment.getMapAsync(this)
     }
 }
